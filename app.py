@@ -11,7 +11,7 @@ def auth(c:HTTPBasicCredentials=Depends(security)):
     if not p or not hmac.compare_digest(c.password.encode(),p.encode()) or not hmac.compare_digest(c.username.encode(),os.getenv('LOGIN_USERNAME','admin').encode()):
         raise HTTPException(401,'Authentication required',headers={'WWW-Authenticate':'Basic'})
 app.router.dependencies if False else None
-DEFAULTS={'list':'search_repositories','create':'create_repository','delete':'delete_repository','update':'update_repository','files':'get_file_contents','branches':'list_branches','issues':'list_issues','pulls':'list_pull_requests','branch_create':'create_branch','issue_create':'issue_write','pull_create':'create_pull_request'}
+DEFAULTS={'list':'github_search_repositories','create':'github_create_repository','delete':'github_delete_repository','update':'update_repository','files':'get_file_contents','branches':'list_branches','issues':'list_issues','pulls':'list_pull_requests','branch_create':'create_branch','issue_create':'issue_write','pull_create':'create_pull_request'}
 async def call(op,args):
     try:
         names=json.loads(os.getenv('TOOL_MAP','{}')); name=names.get(op,DEFAULTS[op]); base=os.environ['AGENTTRUST_URL'].rstrip('/')
@@ -42,6 +42,7 @@ class Action(BaseModel):
     name:str=''
     description:str=''
     private:bool=True
+    init_readme:bool=False
     path:str=''
     title:str=''
     body:str=''
@@ -51,7 +52,9 @@ class Action(BaseModel):
 @app.post('/api/action')
 async def action(q:Action):
     o=q.operation; a={'owner':owner(),'repo':q.repo}
-    if o=='create': a={'name':q.name,'description':q.description,'private':q.private}
+    if o=='create':
+        a={'name':q.name,'description':q.description,'private':q.private}
+        if q.init_readme: a['autoInit']=True
     elif not q.repo: raise HTTPException(400,'Select a repository.')
     elif o=='delete':
         if q.confirmation!=q.repo: raise HTTPException(400,'Confirm repository name.')
