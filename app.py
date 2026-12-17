@@ -20,12 +20,13 @@ async def call(op,args):
             r=await c.post(base+'/api/v1/gateway/execute',headers={'Authorization':'Bearer '+os.environ['AGENTTRUST_TOKEN'],'Idempotency-Key':str(uuid.uuid4())},json={'tool':name,'arguments':args})
         if r.status_code==403: raise HTTPException(403,'You are not authorized to perform this action.')
         r.raise_for_status(); d=r.json()
-        status=str(d.get('status',d.get('decision',''))).upper() if isinstance(d,dict) else ''
-        if 'APPROVAL' in status or status=='PENDING': return {'pending':True,'message':'Waiting for administrator approval.'}
-        if status in ('DENIED','DENY','BLOCKED'): raise HTTPException(403,'You are not authorized to perform this action.')
-        if status in ('ERROR','FAILED') or (isinstance(d,dict) and d.get('simulated') is True): raise ValueError()
-        if status!='EXECUTED': raise ValueError()
-        return {'data':d.get('result',d.get('output',d.get('data',d)))}
+        if not isinstance(d,dict): raise ValueError()
+        decision=str(d.get('decision','')).upper(); exec_status=str(d.get('execution_status','')).upper()
+        if decision=='REQUIRE_APPROVAL' or exec_status=='PENDING_APPROVAL': return {'pending':True,'message':'Waiting for administrator approval.'}
+        if decision=='DENY': raise HTTPException(403,'You are not authorized to perform this action.')
+        if exec_status in ('ERROR','FAILED','NOT_EXECUTED') or d.get('simulated') is True: raise ValueError()
+        if exec_status!='EXECUTED': raise ValueError()
+        return {'data':d.get('result')}
     except HTTPException: raise
     except Exception: raise HTTPException(502,'Unable to complete the request. Contact your administrator. Check the result before retrying a change.')
 def owner(): return os.getenv('GITHUB_OWNER','Yashwanthgaddi57')
