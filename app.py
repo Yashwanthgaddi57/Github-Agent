@@ -11,7 +11,7 @@ def auth(c:HTTPBasicCredentials=Depends(security)):
     if not p or not hmac.compare_digest(c.password.encode(),p.encode()) or not hmac.compare_digest(c.username.encode(),os.getenv('LOGIN_USERNAME','admin').encode()):
         raise HTTPException(401,'Authentication required',headers={'WWW-Authenticate':'Basic'})
 app.router.dependencies if False else None
-DEFAULTS={'list':'github_search_repositories','create':'github_create_repository','delete':'github_delete_repository','update':'update_repository','files':'get_file_contents','branches':'list_branches','issues':'list_issues','pulls':'list_pull_requests','branch_create':'create_branch','issue_create':'issue_write','pull_create':'create_pull_request'}
+DEFAULTS={'list':'github_search_repositories','create':'github_create_repository','delete':'github_delete_repository','file_delete':'github_delete_file','update':'update_repository','files':'get_file_contents','branches':'list_branches','issues':'list_issues','pulls':'list_pull_requests','branch_create':'create_branch','issue_create':'issue_write','pull_create':'create_pull_request'}
 async def call(op,args):
     try:
         names=json.loads(os.getenv('TOOL_MAP','{}')); name=names.get(op,DEFAULTS[op]); base=os.environ['AGENTTRUST_URL'].rstrip('/')
@@ -48,6 +48,7 @@ class Action(BaseModel):
     body:str=''
     head:str=''
     base:str='main'
+    message:str=''
     confirmation:str=''
 @app.post('/api/action')
 async def action(q:Action):
@@ -60,6 +61,9 @@ async def action(q:Action):
         if q.confirmation!=q.repo: raise HTTPException(400,'Confirm repository name.')
     elif o=='update': a.update(description=q.description,private=q.private)
     elif o=='files': a['path']=q.path or '/'
+    elif o=='file_delete':
+        if not q.path.strip(): raise HTTPException(400,'Enter a file path.')
+        a.update(path=q.path.strip(),message=q.message.strip() or ('Delete '+q.path.strip()),branch=q.base or 'main')
     elif o=='branch_create': a.update(branch=q.name,from_branch=q.base)
     elif o=='issue_create': a.update(method='create',title=q.title,body=q.body)
     elif o=='pull_create': a.update(title=q.title,body=q.body,head=q.head,base=q.base)
