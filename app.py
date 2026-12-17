@@ -11,7 +11,7 @@ def auth(c:HTTPBasicCredentials=Depends(security)):
     if not p or not hmac.compare_digest(c.password.encode(),p.encode()) or not hmac.compare_digest(c.username.encode(),os.getenv('LOGIN_USERNAME','admin').encode()):
         raise HTTPException(401,'Authentication required',headers={'WWW-Authenticate':'Basic'})
 app.router.dependencies if False else None
-DEFAULTS={'list':'github_search_repositories','create':'github_create_repository','delete':'github_delete_repository','file_delete':'github_delete_file','update':'update_repository','files':'get_file_contents','branches':'list_branches','issues':'list_issues','pulls':'list_pull_requests','branch_create':'create_branch','issue_create':'issue_write','pull_create':'create_pull_request'}
+DEFAULTS={'list':'github_search_repositories','create':'github_create_repository','delete':'github_delete_repository','file_delete':'github_delete_file','update':'update_repository','files':'github_get_file_contents','branches':'github_list_branches','issues':'github_list_issues','pulls':'github_list_pull_requests','branch_create':'github_create_branch','issue_create':'github_issue_write','pull_create':'github_create_pull_request'}
 async def call(op,args):
     try:
         names=json.loads(os.getenv('TOOL_MAP','{}')); name=names.get(op,DEFAULTS[op]); base=os.environ['AGENTTRUST_URL'].rstrip('/')
